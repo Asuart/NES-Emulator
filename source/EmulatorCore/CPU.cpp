@@ -1,7 +1,7 @@
 #include "CPU.h"
 
-CPU::Opcode::Opcode(CPU::Opcode::AddressingMode _addressing, void(CPU::* f)(), std::string _name, uint8_t _cycles, bool _write, bool _crossPageCycle)
-	: addressing(_addressing), func(f), name(_name), cycles(_cycles), write(_write), crossPageCycle(_crossPageCycle) {}
+CPU::Opcode::Opcode(CPU::Opcode::AddressingMode _addressing, void(CPU::* f)(), std::string _name, uint8_t _cycles, bool _write, bool _crossPageCycle, bool _rmw)
+	: addressing(_addressing), func(f), name(_name), cycles(_cycles), write(_write), crossPageCycle(_crossPageCycle), rmw(_rmw) {}
 
 CPU::CPU(Bus& bus) : bus(bus) {}
 
@@ -11,6 +11,7 @@ void CPU::Reset() {
 	sp = 0xfd;
 	pc = disasmPC = GetResetAddress();
 	clock = 0;
+	jammed = false;
 }
 
 uint16_t CPU::GetResetAddress() {
@@ -26,6 +27,11 @@ uint16_t CPU::GetBreakAddress() {
 }
 
 uint32_t CPU::Step() {
+	if (jammed) {
+		clock += 2;
+		return 2;
+	}
+
 	disasmPC = pc;
 
 	opcode = bus.Read(pc++, true);
@@ -36,6 +42,9 @@ uint32_t CPU::Step() {
 		DisasmCurrent();
 	}
 
+	if (opcodeTable[opcode].rmw && opcodeTable[opcode].addressing != Opcode::AddressingMode::ACC) {
+		bus.Write(address, value);
+	}
 	Execute();
 	if (opcodeTable[opcode].write) {
 		WriteBack();
@@ -141,7 +150,7 @@ void CPU::Decode() {
 		value = ac;
 		break;
 	case Opcode::AddressingMode::IND:
-		address = bus.Read(pc, true) | (bus.Read(PageWrapAdd(pc), true) << 8);
+		address = bus.Read(pc, true) | (bus.Read(pc + 1, true) << 8);
 		address = (uint16_t)bus.Read(address, true) | ((uint16_t)bus.Read(PageWrapAdd(address), true) << 8);
 		pc += 2;
 		value = bus.Read(address, opcodeTable[opcode].write);
@@ -239,6 +248,7 @@ void CPU::BRK() {
 	f_break = 1;
 	f_1 = 1;
 	Push8(f);
+	f_break = 0;
 	f_int = 1;
 	pc = GetBreakAddress();
 }
@@ -547,13 +557,15 @@ void CPU::ALR() {
 }
 
 void CPU::ATX() {
-	ORA();
-	AND();
-	TAX();
+	ac = (ac | x) & value;
+	x = ac;
+	f_sign = ac >> 7;
+	f_zero = ac == 0;
 }
 
 void CPU::AXA() {
-	value = ac & x & 7;
+	uint16_t baseAddress = address - y;
+	value = ac & x & ((baseAddress >> 8) + 1);
 }
 
 void CPU::AXS() {
@@ -583,7 +595,9 @@ void CPU::ISC() {
 	ac = (temp & 0xff);
 }
 
-void CPU::KIL() {}
+void CPU::KIL() {
+	jammed = true;
+}
 
 void CPU::LAR() {
 	ac = value & sp;
@@ -641,19 +655,13 @@ void CPU::SRE() {
 }
 
 void CPU::SXA() {
-	uint8_t temp = (x & ((address >> 8) + 1)) & 0xff;
-	uint8_t val = (address - y) & 0xff;
-	if ((y + val) <= 0xff) {
-		value = temp;
-	}
+	uint16_t baseAddress = address - y;
+	value = x & ((baseAddress >> 8) + 1);
 }
 
 void CPU::SYA() {
-	uint8_t temp = (y & ((address >> 8) + 1)) & 0xff;
-	uint8_t val = (address - x) & 0xff;
-	if ((x + val) <= 0xff) {
-		value = temp;
-	}
+	uint16_t baseAddress = address - x;
+	value = y & ((baseAddress >> 8) + 1);
 }
 
 void CPU::TOP() {}
@@ -663,7 +671,12 @@ void CPU::XAA() {
 	AND();
 }
 
-void CPU::XAS() {}
+void CPU::XAS() {
+	uint16_t baseAddress = address - y;
+	uint8_t highMask = (baseAddress >> 8) + 1;
+	sp = x & highMask;
+	value = ac & x & highMask;
+}
 
 void CPU::DisasmCurrent() {
 	std::cout << std::hex << "0x" << disasmPC << ": (0x" <<(int32_t)opcode << ") " << opcodeTable[opcode].name << " 0x" << address;
