@@ -172,6 +172,7 @@ void PPU::Step(uint32_t cpuClocks) {
 			}
 			else if (currentPixel == 257) {
 				v = (v & ~(0b000010000011111)) | (t & 0b000010000011111);
+				EvaluateSprites();
 			}
 			else if (currentPixel >= 280 && currentPixel <= 304) {
 				v = (v & ~(0b0111101111100000)) | (t & 0b0111101111100000);
@@ -300,11 +301,12 @@ Color PPU::GetUniversalBGColor() {
 
 void PPU::EvaluateSprites() {
 	scanlineSprites.clear();
+	spr0Evaluated = false;
 	OAMEntry* oamBuffer = bus.GetOAMBuffer();
+	const uint16_t targetScanline = currentScanline == scanlineCount - 1 ? 0 : currentScanline + 1;
 	for (int32_t i = 0; i < 64; i++) {
-		if (oamBuffer[i].y > currentScanline) continue;
 		uint32_t height = sprSize ? 16 : 8;
-		if (currentScanline > oamBuffer[i].y && currentScanline <= oamBuffer[i].y + height) {
+		if (targetScanline > oamBuffer[i].y && targetScanline <= oamBuffer[i].y + height) {
 			if (i == 0) spr0Evaluated = true;
 			if (scanlineSprites.size() >= spritesPerScanline) {
 				sprOverflow = true;
