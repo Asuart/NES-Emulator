@@ -251,7 +251,8 @@ void PPU::DrawPixel() {
 
 	screenTexture.SetPixel(currentPixel, currentScanline - 8, pixel);
 
-	if (spr0Evaluated && sprIndex == 0x00 && currentScanline < 239 && sprPixel && bgPixel && currentPixel != 255 && !(bgShowLeft && sprShowLeft && x < 8)) {
+	if (spr0Evaluated && sprIndex == 0x00 && currentScanline < 239 && sprPixel && bgPixel &&
+		currentPixel != 255 && !(currentPixel < 8 && (!bgShowLeft || !sprShowLeft))) {
 		spr0Hit = true;
 	}
 }

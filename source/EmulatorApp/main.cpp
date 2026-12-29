@@ -445,7 +445,7 @@ int main(int argc, char* argv[]) {
 		ImGui::NewFrame();
 		ImGui::DockSpaceOverViewport(0, ImGui::GetMainViewport());
 
-		const bool keyboardCaptured = ImGui::GetIO().WantCaptureKeyboard || settingsOpen || captureButton >= 0;
+		const bool keyboardCaptured = ImGui::GetIO().WantTextInput || settingsOpen || captureButton >= 0;
 		if (emulator.m_romLoaded && !keyboardCaptured) {
 			int numKeys = 0;
 			const bool* keyboard = SDL_GetKeyboardState(&numKeys);
