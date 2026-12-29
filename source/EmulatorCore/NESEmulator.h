@@ -26,6 +26,7 @@ public:
 	void Reset();
 	void Run(int32_t cycles);
 	bool LoadROM(const uint8_t* data, const uint32_t size);
+	const Color* GetScreenPixels() const;
 private:
 
 	MMC* CreateMapper(const uint8_t* data);

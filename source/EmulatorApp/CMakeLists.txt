@@ -9,7 +9,8 @@ set_target_properties(EmulatorApp PROPERTIES
 
 target_include_directories(EmulatorApp PRIVATE "${CMAKE_CURRENT_SOURCE_DIR}")
 
-target_link_libraries(EmulatorApp PUBLIC PixieUI)
+target_link_libraries(EmulatorApp PUBLIC imgui)
+target_link_libraries(EmulatorApp PUBLIC SDL3::SDL3)
 target_link_libraries(EmulatorApp PUBLIC EmulatorCore)
 
 foreach(_source IN ITEMS ${_source_list})

@@ -169,7 +169,6 @@ void CPU::Decode() {
 }
 
 void CPU::NMIException() {
-	Step();
 	Push16(pc);
 	Push8(f);
 	pc = GetNMIAddress();

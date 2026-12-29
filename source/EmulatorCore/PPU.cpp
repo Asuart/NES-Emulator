@@ -212,7 +212,7 @@ void PPU::DrawPixel() {
 	}
 
 	uint8_t sprPixel = 0, sprColorSet = 0, sprPriority = 0, sprIndex = 0xff;
-	if (sprEnabled && sprShowLeft && currentPixel >= 8) {
+	if (sprEnabled && (sprShowLeft || currentPixel >= 8)) {
 		for (uint32_t i = 0; i < scanlineSprites.size(); i++) {
 			const OAMEntry& spr = scanlineSprites[i];
 			if (currentPixel < spr.x || currentPixel >= spr.x + 8) continue;
@@ -303,9 +303,9 @@ void PPU::EvaluateSprites() {
 	OAMEntry* oamBuffer = bus.GetOAMBuffer();
 	for (int32_t i = 0; i < 64; i++) {
 		if (oamBuffer[i].y > currentScanline) continue;
-		if ((!sprSize && currentScanline < oamBuffer[i].y + 8) ||
-			(sprSize && currentScanline < oamBuffer[i].y + 16)) {
-			if (i == 0) spr0Evaluated;
+		uint32_t height = sprSize ? 16 : 8;
+		if (currentScanline > oamBuffer[i].y && currentScanline <= oamBuffer[i].y + height) {
+			if (i == 0) spr0Evaluated = true;
 			if (scanlineSprites.size() >= spritesPerScanline) {
 				sprOverflow = true;
 				if(limitScanlineSprites) break;

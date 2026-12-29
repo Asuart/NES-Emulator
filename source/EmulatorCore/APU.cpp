@@ -36,7 +36,6 @@ void APU::Step(uint32_t cpuCycles) {
 				break;
 			case 14915:
 				clockAccumulator = 0;
-				if (!irqInhibit) RequestIRQ();
 				break;
 			}
 		}

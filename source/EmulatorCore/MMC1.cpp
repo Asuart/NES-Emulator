@@ -140,7 +140,8 @@ uint8_t MMC1::ReadVRAM(uint16_t address) {
 		return vram[address];
 	}
 	else if (address >= 0x3f00) {
-		if (address % 0x20 == 0x10) address -= 0x10;
+		uint8_t idx = address & 0x1F;
+		if (idx >= 0x10 && (idx & 3) == 0) address -= 0x10;
 		return vram[0x3f00 + address % 0x20];
 	}
 	else if (chrBankMode) {
@@ -185,7 +186,8 @@ void MMC1::WriteVRAM(uint16_t address, uint8_t value) {
 		vram[address] = value;
 	}
 	else if (address >= 0x3f00) {
-		if (address % 0x20 == 0x10) address -= 0x10;
+		uint8_t idx = address & 0x1F;
+		if (idx >= 0x10 && (idx & 3) == 0) address -= 0x10;
 		address = 0x3f00 + address % 0x20;
 		vram[address] = value;
 	}

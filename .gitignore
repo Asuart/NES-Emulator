@@ -1,10 +1,12 @@
 # Directories
 .vs/
 .vscode/
+.cache/
 build/
 scenes/*
 assets/*
 x64/
+roms/
 
 # Files
 *.vcxproj

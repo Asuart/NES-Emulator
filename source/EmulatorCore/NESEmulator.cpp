@@ -40,6 +40,10 @@ bool NesEmulator::LoadROM(const uint8_t* data, const uint32_t size) {
 	return m_romLoaded;
 }
 
+const Color* NesEmulator::GetScreenPixels() const {
+	return ppu.screenTexture.pixels.data();
+}
+
 MMC* NesEmulator::CreateMapper(const uint8_t* data) {
 	switch (bus.romInfo.mapper) {
 	case 1:

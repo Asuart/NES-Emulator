@@ -28,7 +28,7 @@ void NMAP::Reset() {}
 
 uint8_t NMAP::Read(uint16_t address, bool fetch) {
 	if (address >= 0xc000) return prg0[address - 0xc000];
-	else if (address >= 0xffff) return prg1[address - 0x8000];
+	else if (address >= 0x8000) return prg1[address - 0x8000];
 	else {
 		std::cout << "Warning: Read from unhandled cartridge space: 0x" << std::hex << address << "\n";
 	}
@@ -62,7 +62,8 @@ uint8_t NMAP::ReadVRAM(uint16_t address) {
 		address = 0x2000 + 0x400 * nametable + (address % 0x400);
 	}
 	else if (address >= 0x3f00) {
-		if (address % 0x20 == 0x10) address -= 0x10;
+		uint8_t idx = address & 0x1F;
+		if (idx >= 0x10 && (idx & 3) == 0) address -= 0x10;
 		return vram[0x3f00 + address % 0x20];
 	}
 	return vram[address % vram.size()];
@@ -91,7 +92,8 @@ void NMAP::WriteVRAM(uint16_t address, uint8_t value) {
 		address = 0x2000 + 0x400 * nametable + (address % 0x400);
 	}
 	else if (address >= 0x3f00) {
-		if (address % 0x20 == 0x10) address -= 0x10;
+		uint8_t idx = address & 0x1F;
+		if (idx >= 0x10 && (idx & 3) == 0) address -= 0x10;
 		address = 0x3f00 + address % 0x20;
 	}
 	vram[address % vram.size()] = value;

@@ -1,3 +1,8 @@
-[submodule "dependencies/PixieUI"]
-	path = dependencies/PixieUI
-	url = https://github.com/Asuart/PixieUI.git
+[submodule "dependencies/SDL"]
+	path = dependencies/SDL
+	url = https://github.com/libsdl-org/SDL.git
+	branch = release-3.4.x
+[submodule "dependencies/imgui"]
+	path = dependencies/imgui
+	url = https://github.com/ocornut/imgui.git
+	branch = docking
