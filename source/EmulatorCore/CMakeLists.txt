@@ -1,17 +1,29 @@
-file(GLOB_RECURSE _source_list CONFIGURE_DEPENDS "*.c" "*.cpp" "*.h" "*.hpp")
-
-add_library(EmulatorCore STATIC ${_source_list})
-
-set_target_properties(EmulatorCore PROPERTIES
-    CXX_STANDARD 20
-    CXX_STANDARD_REQUIRED ON
+set(_core_sources
+	APU.cpp APU.h
+	Bus.cpp Bus.h
+	CPU.cpp CPU.h
+	Color.cpp Color.h
+	Globals.h
+	IO.cpp IO.h
+	MMC.cpp MMC.h
+	MMC1.cpp MMC1.h
+	NMAP.cpp NMAP.h
+	NESEmulator.cpp NESEmulator.h
+	OAMEntry.h
+	PPU.cpp PPU.h
+	ROMHeader.h
+	Texture.h
 )
 
+add_library(EmulatorCore STATIC ${_core_sources})
+
+target_compile_features(EmulatorCore PUBLIC cxx_std_20)
 target_include_directories(EmulatorCore PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/../")
 
-foreach(_source IN ITEMS ${_source_list})
-    get_filename_component(_source_path "${_source}" PATH)
-    string(REPLACE "${CMAKE_CURRENT_SOURCE_DIR}" "" _group_path "${_source_path}")
-    string(REPLACE "../" "" _group_path "${_group_path}")
-    source_group("${_group_path}" FILES "${_source}")
-endforeach()
+if(MSVC)
+	target_compile_options(EmulatorCore PRIVATE /W4 /permissive-)
+else()
+	target_compile_options(EmulatorCore PRIVATE -Wall -Wextra -Wpedantic)
+endif()
+
+source_group(TREE "${CMAKE_CURRENT_SOURCE_DIR}" PREFIX "EmulatorCore" FILES ${_core_sources})

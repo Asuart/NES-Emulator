@@ -1,2 +1,4 @@
 add_subdirectory(EmulatorCore)
-add_subdirectory(EmulatorApp)
+if(NES_EMULATOR_BUILD_APP)
+	add_subdirectory(EmulatorApp)
+endif()
