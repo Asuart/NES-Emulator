@@ -19,7 +19,7 @@ struct ROMHeader {
 
 	ROMHeader(const uint32_t romSize, const uint8_t* data) {
 		size = romSize;
-		fourPage = data[6] & 0b100;
+		fourPage = data[6] & 0b1000;
 		verticalMirroring = (data[6] & 1);
 		PALmode = data[9] & 0b1;
 		hasPRGRAM = data[6] & 0b10;

@@ -40,7 +40,7 @@ uint32_t CPU::Step() {
 	if (opcodeTable[opcode].write) {
 		WriteBack();
 	}
-	clock += opcodeTable[opcode].cycles;
+	clock += stepClock;
 	return stepClock;
 }
 
@@ -94,7 +94,6 @@ void CPU::Decode() {
 		value = bus.Read(pc, true);
 		pc++;
 		address = pc + (int8_t)value;
-		value = bus.Read(address, opcodeTable[opcode].write);
 		break;
 	case Opcode::AddressingMode::IMM:
 		value = bus.Read(pc, true);
@@ -196,31 +195,25 @@ void CPU::ASL() {
 	f_zero = value == 0;
 }
 
-void CPU::BCC() {
-	if (!f_carry) {
-		pc = address;
+void CPU::Branch(bool condition) {
+	if (!condition) return;
+	stepClock++;
+	if ((pc & 0xff00) != (address & 0xff00)) {
 		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
 	}
+	pc = address;
+}
+
+void CPU::BCC() {
+	Branch(!f_carry);
 }
 
 void CPU::BCS() {
-	if (f_carry) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(f_carry);
 }
 
 void CPU::BEQ() {
-	if (f_zero) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(f_zero);
 }
 
 void CPU::BIT() {
@@ -230,30 +223,15 @@ void CPU::BIT() {
 }
 
 void CPU::BMI() {
-	if (f_sign) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(f_sign);
 }
 
 void CPU::BNE() {
-	if (!f_zero) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(!f_zero);
 }
 
 void CPU::BPL() {
-	if (!f_sign) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(!f_sign);
 }
 
 void CPU::BRK() {
@@ -266,21 +244,11 @@ void CPU::BRK() {
 }
 
 void CPU::BVC() {
-	if (!f_overflow) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(!f_overflow);
 }
 
 void CPU::BVS() {
-	if (f_overflow) {
-		pc = address;
-		stepClock++;
-	} else {
-		stepClock = opcodeTable[opcode].cycles;
-	}
+	Branch(f_overflow);
 }
 
 void CPU::CLC() {

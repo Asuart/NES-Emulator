@@ -58,6 +58,7 @@ private:
 	void Decode();
 	void Execute();
 	void WriteBack();
+	void Branch(bool condition);
 
 	uint16_t GetResetAddress();
 	uint16_t GetNMIAddress();
@@ -151,6 +152,8 @@ private:
 	void TOP();
 	void XAA();
 	void XAS();
+
+	friend class NesEmulator;
 
 	std::array<Opcode, 0x100> opcodeTable = {
 		Opcode(Opcode::AddressingMode::IMM, &CPU::BRK, "BRK", 7),
