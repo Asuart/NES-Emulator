@@ -9,6 +9,7 @@ void CPU::Reset() {
 	pc = disasmPC = GetResetAddress();
 	clock = 0;
 	jammed = false;
+	nmiPending = false;
 	irqPending = false;
 }
 
@@ -32,6 +33,12 @@ uint32_t CPU::Step() {
 	if (jammed) {
 		clock += 2;
 		return 2;
+	}
+
+	if (nmiPending) {
+		NMIException();
+		clock += 7;
+		return 7;
 	}
 
 	if (irqPending && !f_int) {
@@ -443,10 +450,15 @@ void CPU::Decode() {
 }
 
 void CPU::NMIException() {
+	nmiPending = false;
 	Push16(pc);
 	Push8((f & ~0x10) | 0x20);
 	f_int = 1;
 	pc = GetNMIAddress();
+}
+
+void CPU::RequestNMI() {
+	nmiPending = true;
 }
 
 void CPU::IRQException() {

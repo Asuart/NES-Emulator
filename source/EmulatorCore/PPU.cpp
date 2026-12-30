@@ -152,7 +152,7 @@ void PPU::Step(uint32_t cpuClocks) {
 				v = (v & ~(0b000010000011111)) | (t & 0b000010000011111);
 			}
 
-			if (currentPixel < 256) {
+			if (currentPixel > 0 && currentPixel <= 256) {
 				DrawPixel();
 			}
 			else if (currentPixel == 257) {
@@ -195,9 +195,10 @@ void PPU::Step(uint32_t cpuClocks) {
 }
 
 void PPU::DrawPixel() {
+	const uint8_t screenX = currentPixel - 1;
 	uint8_t bgPixel = 0, bgColorSet = 0;
 	uint8_t bgHitPixel = 0;
-	const uint8_t bgCol = (currentPixel % 8) + x;
+	const uint8_t bgCol = (screenX % 8) + x;
 	uint8_t hitBgCol = bgCol >= 8 ? bgCol - 8 : bgCol;
 	if (hitBgCol >= 8) hitBgCol -= 8;
 	if (bgCol >= 8) {
@@ -208,10 +209,10 @@ void PPU::DrawPixel() {
 		bgHitPixel = ((currentTile >> (7 - hitBgCol)) & 1) |
 			(((currentTile >> (14 - hitBgCol)) & 2));
 	}
-	if (bgEnabled && !(!bgShowLeft && currentPixel < 8)) {
+	if (bgEnabled && (bgShowLeft || screenX >= 8)) {
 		uint8_t tileX = v & 0b11111;
 		uint8_t tileY = (v >> 5) & 0b11111;
-		uint8_t bgCol = (currentPixel % 8) + x;
+		uint8_t bgCol = (screenX % 8) + x;
 
 		if (bgCol >= 8) {
 			bgCol -= 8;
@@ -228,8 +229,8 @@ void PPU::DrawPixel() {
 	uint8_t sprHitPixel = 0;
 	if (spr0Evaluated && !scanlineSprites.empty()) {
 		const OAMEntry& spr0 = scanlineSprites[0];
-		if (currentPixel >= spr0.x && currentPixel < spr0.x + 8) {
-			const uint8_t sprCol = currentPixel - spr0.x;
+		if (currentPixel >= spr0.x + 1 && currentPixel < spr0.x + 9) {
+			const uint8_t sprCol = currentPixel - spr0.x - 1;
 			uint8_t sprRow = currentScanline - spr0.y - 1;
 			if (!sprSize && currentScanline <= spr0.y + 8) {
 				sprHitPixel = GetPixel(sprPattern, spr0.tile, sprCol, sprRow,
@@ -246,11 +247,11 @@ void PPU::DrawPixel() {
 			}
 		}
 	}
-	if (sprEnabled && (sprShowLeft || currentPixel >= 8)) {
+	if (sprEnabled && (sprShowLeft || currentPixel > 8)) {
 		for (uint32_t i = 0; i < scanlineSprites.size(); i++) {
 			const OAMEntry& spr = scanlineSprites[i];
-			if (currentPixel < spr.x || currentPixel >= spr.x + 8) continue;
-			uint8_t sprCol = currentPixel - spr.x;
+			if (currentPixel < spr.x + 1 || currentPixel >= spr.x + 9) continue;
+			uint8_t sprCol = currentPixel - spr.x - 1;
 			uint8_t sprRow = currentScanline - spr.y - 1;
 
 			uint8_t sprFetchedPixel = 0;
@@ -282,10 +283,10 @@ void PPU::DrawPixel() {
 		pixel = sprColor;
 	}
 
-	screenTexture.SetPixel(currentPixel, currentScanline - 8, pixel);
+	screenTexture.SetPixel(screenX, currentScanline - 8, pixel);
 
 	if (spr0Evaluated && currentScanline < 239 && sprHitPixel && bgHitPixel &&
-		currentPixel != 255 && !(currentPixel < 8 && (!bgShowLeft || !sprShowLeft))) {
+		currentPixel != 255 && !(screenX < 8 && (!bgShowLeft || !sprShowLeft))) {
 		spr0Hit = true;
 	}
 }

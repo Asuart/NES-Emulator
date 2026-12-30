@@ -16,6 +16,7 @@ public:
 	uint32_t Step();
 	void NMIException();
 	void IRQException();
+	void RequestNMI();
 	void RequestIRQ();
 	void ClearIRQ();
 
@@ -55,6 +56,7 @@ private:
 	uint8_t value;
 	uint16_t address;
 	bool jammed = false;
+	bool nmiPending = false;
 	bool irqPending = false;
 
 	bool disasm = false;

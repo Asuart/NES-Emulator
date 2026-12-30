@@ -22,11 +22,14 @@ NMAP::NMAP(Bus& bus, const ROMHeader& header, const uint8_t* data)
 	}
 }
 
-void NMAP::Reset() {}
+void NMAP::Reset() {
+	prgRam.fill(0);
+}
 
 uint8_t NMAP::Read(uint16_t address, bool fetch) {
 	if (address >= 0xc000) return prg0[address - 0xc000];
 	else if (address >= 0x8000) return prg1[address - 0x8000];
+	else if (address >= 0x6000 && address < 0x8000) return prgRam[address - 0x6000];
 	else {
 		std::cout << "Warning: Read from unhandled cartridge space: 0x" << std::hex << address << "\n";
 	}
@@ -34,6 +37,10 @@ uint8_t NMAP::Read(uint16_t address, bool fetch) {
 }
 
 void NMAP::Write(uint16_t address, uint8_t value) {
+	if (address >= 0x6000 && address < 0x8000) {
+		prgRam[address - 0x6000] = value;
+		return;
+	}
 	std::cout << "Warning: Write to unhandled cartridge space: 0x" << std::hex << address << "\n";
 }
 

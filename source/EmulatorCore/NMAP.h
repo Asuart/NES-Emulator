@@ -5,6 +5,7 @@
 class NMAP : public MMC {
 	std::array<uint8_t, 0x4000> prg0 = std::array<uint8_t, 0x4000>();
 	std::array<uint8_t, 0x4000> prg1 = std::array<uint8_t, 0x4000>();
+	std::array<uint8_t, 0x2000> prgRam = std::array<uint8_t, 0x2000>();
 	std::array<uint8_t, 0x4000> vram = std::array<uint8_t, 0x4000>();
 
 public:
