@@ -80,6 +80,7 @@ private:
 	uint8_t data = 0, dataReadBuffer = 0;
 	uint8_t oamAddress = 0;
 	uint8_t oamData = 0;
+	uint8_t ioBus = 0;
 
 	uint16_t currentScanline = 0, currentPixel = 0;
 	uint16_t vramAddress = 0, tempVramAddress = 0;
@@ -90,6 +91,7 @@ private:
 	uint8_t x = 0, w = 0;
 
 	bool nmiTriggered = false;
+	bool resetFlag = true;
 
 	void StartVB();
 	void EndVB();

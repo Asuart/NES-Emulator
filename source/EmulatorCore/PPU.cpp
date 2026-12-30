@@ -18,26 +18,30 @@ void PPU::Reset() {
 	frameReady = false;
 	clock = 0;
 	clockAligner = 0;
+	resetFlag = true;
 }
 
 uint8_t PPU::ReadRegister(uint8_t index, bool fetch) {
 	uint8_t returnValue = 0;
 	switch (index) {
 	case 0:
-		return ctrl;
+		return ioBus;
 	case 1:
-		return mask;
+		return ioBus;
 	case 2:
+		openBus = ioBus & 0x1f;
 		returnValue = status;
+		ioBus = (ioBus & 0x1f) | (status & 0xe0);
 		if (!fetch) {
 			verticalBlank = 0;
 			w = 0;
 		}
 		return returnValue;
 	case 3:
-		return oamAddress;
+		return ioBus;
 	case 4:
 		returnValue = oamData;
+		ioBus = oamData;
 		if (!fetch) {
 			oamData = bus.ReadOAM(oamAddress);
 			if (!verticalBlank) {
@@ -46,15 +50,19 @@ uint8_t PPU::ReadRegister(uint8_t index, bool fetch) {
 		}
 		return returnValue;
 	case 5:
-		return scroll;
+		return ioBus;
 	case 6:
-		return address;
+		return ioBus;
 	case 7:
 		returnValue = dataReadBuffer;
+		ioBus = returnValue;
 		if (!fetch) {
-			dataReadBuffer = bus.ReadVRAM(vramAddress);
 			if (vramAddress >= 0x3f00) {
-				returnValue = dataReadBuffer;
+				returnValue = bus.ReadVRAM(vramAddress);
+				dataReadBuffer = bus.ReadVRAM(vramAddress - 0x1000);
+			}
+			else {
+				dataReadBuffer = bus.ReadVRAM(vramAddress);
 			}
 			if (increment) vramAddress += 32;
 			else vramAddress++;
@@ -65,6 +73,8 @@ uint8_t PPU::ReadRegister(uint8_t index, bool fetch) {
 }
 
 void PPU::WriteRegister(uint8_t index, uint8_t value) {
+	if (resetFlag) return;
+	ioBus = value;
 	switch (index) {
 	case 0:
 		ctrl = value;
@@ -292,6 +302,7 @@ void PPU::DrawPixel() {
 }
 
 void PPU::StartVB() {
+	resetFlag = false;
 	verticalBlank = 1;
 	PresentFrame();
 	NMI();
