@@ -9,6 +9,7 @@ void CPU::Reset() {
 	pc = disasmPC = GetResetAddress();
 	clock = 0;
 	jammed = false;
+	irqPending = false;
 }
 
 uint16_t CPU::GetResetAddress() {
@@ -19,6 +20,10 @@ uint16_t CPU::GetNMIAddress() {
 	return (uint16_t)bus.Read(0xfffa, true) | ((uint16_t)bus.Read(0xfffb, true) << 8);
 }
 
+uint16_t CPU::GetIRQAddress() {
+	return (uint16_t)bus.Read(0xfffe, true) | ((uint16_t)bus.Read(0xffff, true) << 8);
+}
+
 uint16_t CPU::GetBreakAddress() {
 	return (uint16_t)bus.Read(0xfffe, true) | ((uint16_t)bus.Read(0xffff, true) << 8);
 }
@@ -27,6 +32,12 @@ uint32_t CPU::Step() {
 	if (jammed) {
 		clock += 2;
 		return 2;
+	}
+
+	if (irqPending && !f_int) {
+		IRQException();
+		clock += 7;
+		return 7;
 	}
 
 	disasmPC = pc;
@@ -433,8 +444,24 @@ void CPU::Decode() {
 
 void CPU::NMIException() {
 	Push16(pc);
-	Push8(f);
+	Push8((f & ~0x10) | 0x20);
+	f_int = 1;
 	pc = GetNMIAddress();
+}
+
+void CPU::IRQException() {
+	Push16(pc);
+	Push8((f & ~0x10) | 0x20);
+	f_int = 1;
+	pc = GetIRQAddress();
+}
+
+void CPU::RequestIRQ() {
+	irqPending = true;
+}
+
+void CPU::ClearIRQ() {
+	irqPending = false;
 }
 
 void CPU::ADC() {

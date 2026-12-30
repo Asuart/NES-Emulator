@@ -24,6 +24,9 @@ constexpr std::array<const char*, 8> settingNames = {
 	"key_a", "key_b", "key_select", "key_start",
 	"key_up", "key_down", "key_left", "key_right"
 };
+constexpr std::array<const char*, 5> soundChannelNames = {
+	"sound_pulse1", "sound_pulse2", "sound_triangle", "sound_noise", "sound_dmc"
+};
 
 struct AppSettings {
 	std::string romDirectory = "roms";
@@ -33,6 +36,9 @@ struct AppSettings {
 		SDLK_UP, SDLK_DOWN, SDLK_LEFT, SDLK_RIGHT
 	};
 	bool vsync = true;
+	float soundVolume = 1.0f;
+	bool soundMuted = false;
+	std::array<bool, 5> soundChannels = {true, true, true, true, true};
 };
 
 enum class DialogKind {
@@ -95,6 +101,11 @@ bool SaveSettings(const AppSettings& settings, const std::string& settingsPath, 
 	contents << "rom_directory=" << settings.romDirectory << '\n';
 	contents << "last_rom=" << settings.lastROM << '\n';
 	contents << "vsync=" << (settings.vsync ? 1 : 0) << '\n';
+	contents << "sound_volume=" << settings.soundVolume << '\n';
+	contents << "sound_mute=" << (settings.soundMuted ? 1 : 0) << '\n';
+	for (size_t i = 0; i < soundChannelNames.size(); i++) {
+		contents << soundChannelNames[i] << '=' << (settings.soundChannels[i] ? 1 : 0) << '\n';
+	}
 	for (size_t i = 0; i < settingNames.size(); i++) {
 		contents << settingNames[i] << '=' << settings.keys[i] << '\n';
 	}
@@ -143,7 +154,25 @@ bool LoadSettings(AppSettings& settings, const std::string& settingsPath, std::s
 		else if (name == "vsync") {
 			settings.vsync = value == "1";
 		}
+		else if (name == "sound_volume") {
+			float volume = 0;
+			const char* begin = value.data();
+			const char* end = begin + value.size();
+			const auto parsed = std::from_chars(begin, end, volume);
+			if (parsed.ec == std::errc{} && parsed.ptr == end) {
+				settings.soundVolume = std::clamp(volume, 0.0f, 1.0f);
+			}
+		}
+		else if (name == "sound_mute") {
+			settings.soundMuted = value == "1";
+		}
 		else {
+			for (size_t i = 0; i < soundChannelNames.size(); i++) {
+				if (name == soundChannelNames[i]) {
+					settings.soundChannels[i] = value == "1";
+					break;
+				}
+			}
 			for (size_t i = 0; i < settingNames.size(); i++) {
 				if (name != settingNames[i]) continue;
 				int32_t key = 0;
@@ -228,10 +257,20 @@ void LaunchChooseDirectoryDialog(SDL_Window* window, const AppSettings& settings
 	SDL_ShowOpenFolderDialog(OnFileDialog, &state, window, directory, false);
 }
 
+void SDLCALL AudioCallback(void* userdata, SDL_AudioStream* stream,
+	int additional_amount, int) {
+	auto* apu = static_cast<APU*>(userdata);
+	if (additional_amount <= 0) return;
+	const int frameCount = additional_amount / static_cast<int>(sizeof(float));
+	std::vector<float> samples(static_cast<size_t>(frameCount));
+	apu->PopSamples(samples.data(), samples.size());
+	SDL_PutAudioStreamData(stream, samples.data(), frameCount * static_cast<int>(sizeof(float)));
+}
+
 }
 
 int main(int argc, char* argv[]) {
-	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS)) {
+	if (!SDL_Init(SDL_INIT_VIDEO | SDL_INIT_EVENTS | SDL_INIT_AUDIO)) {
 		SDL_Log("SDL_Init failed: %s", SDL_GetError());
 		return 1;
 	}
@@ -322,6 +361,24 @@ int main(int argc, char* argv[]) {
 	}
 
 	NesEmulator emulator;
+	emulator.apu.SetVolume(settings.soundVolume);
+	emulator.apu.SetMuted(settings.soundMuted);
+	for (size_t i = 0; i < settings.soundChannels.size(); i++) {
+		emulator.apu.SetChannelEnabled(static_cast<uint8_t>(i), settings.soundChannels[i]);
+	}
+	SDL_AudioSpec audioSpec{SDL_AUDIO_F32, 1, 48000};
+	SDL_AudioStream* audioStream = SDL_OpenAudioDeviceStream(
+		SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &audioSpec, AudioCallback, &emulator.apu);
+	if (audioStream == nullptr) {
+		statusMessage = std::string("Could not open audio device: ") + SDL_GetError();
+		SDL_Log("%s", statusMessage.c_str());
+	}
+	else if (!SDL_ResumeAudioStreamDevice(audioStream)) {
+		statusMessage = std::string("Could not resume audio device: ") + SDL_GetError();
+		SDL_Log("%s", statusMessage.c_str());
+		SDL_DestroyAudioStream(audioStream);
+		audioStream = nullptr;
+	}
 	std::vector<std::string> romPaths;
 	std::string romListError;
 	RefreshROMList(settings.romDirectory, romPaths, romListError);
@@ -331,6 +388,7 @@ int main(int argc, char* argv[]) {
 	bool debuggerOpen = true;
 	bool running = true;
 	bool stepFrameRequested = false;
+	uint8_t frameCycleIndex = 0;
 	int captureButton = -1;
 	uint64_t frameCount = 0;
 	DialogState dialogState;
@@ -462,7 +520,9 @@ int main(int argc, char* argv[]) {
 		}
 
 		if (emulator.m_romLoaded && !paused) {
-			emulator.Run(29780);
+			const int32_t frameCycles = frameCycleIndex == 2 ? 29780 : 29781;
+			emulator.Run(frameCycles);
+			frameCycleIndex = (frameCycleIndex + 1) % 3;
 		}
 		else if (emulator.m_romLoaded && stepFrameRequested) {
 			emulator.ppu.frameReady = false;
@@ -608,6 +668,24 @@ int main(int argc, char* argv[]) {
 				}
 			}
 			ImGui::Separator();
+			ImGui::TextUnformatted("Sound");
+			if (ImGui::SliderFloat("Volume", &settings.soundVolume, 0.0f, 1.0f, "%.2f")) {
+				settings.soundVolume = std::clamp(settings.soundVolume, 0.0f, 1.0f);
+				emulator.apu.SetVolume(settings.soundVolume);
+				saveSettings();
+			}
+			if (ImGui::Checkbox("Mute", &settings.soundMuted)) {
+				emulator.apu.SetMuted(settings.soundMuted);
+				saveSettings();
+			}
+			const char* channelLabels[] = {"Pulse 1", "Pulse 2", "Triangle", "Noise", "DMC"};
+			for (size_t i = 0; i < settings.soundChannels.size(); i++) {
+				if (ImGui::Checkbox(channelLabels[i], &settings.soundChannels[i])) {
+					emulator.apu.SetChannelEnabled(static_cast<uint8_t>(i), settings.soundChannels[i]);
+					saveSettings();
+				}
+			}
+			ImGui::Separator();
 			ImGui::TextUnformatted("Keyboard bindings");
 			for (size_t i = 0; i < buttonNames.size(); i++) {
 				ImGui::Text("%s: %s", buttonNames[i], SDL_GetKeyName(settings.keys[i]));
@@ -650,6 +728,7 @@ int main(int argc, char* argv[]) {
 	}
 
 	saveSettings();
+	if (audioStream != nullptr) SDL_DestroyAudioStream(audioStream);
 	SDL_DestroyTexture(screenTexture);
 	ImGui_ImplSDLRenderer3_Shutdown();
 	ImGui_ImplSDL3_Shutdown();

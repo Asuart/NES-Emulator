@@ -15,6 +15,9 @@ public:
 	void Reset();
 	uint32_t Step();
 	void NMIException();
+	void IRQException();
+	void RequestIRQ();
+	void ClearIRQ();
 
 private:
 	struct Opcode {
@@ -52,6 +55,7 @@ private:
 	uint8_t value;
 	uint16_t address;
 	bool jammed = false;
+	bool irqPending = false;
 
 	bool disasm = false;
 
@@ -62,6 +66,7 @@ private:
 
 	uint16_t GetResetAddress();
 	uint16_t GetNMIAddress();
+	uint16_t GetIRQAddress();
 	uint16_t GetBreakAddress();
 
 	void Push8(uint8_t val);

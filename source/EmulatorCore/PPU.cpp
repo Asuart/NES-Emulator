@@ -196,6 +196,18 @@ void PPU::Step(uint32_t cpuClocks) {
 
 void PPU::DrawPixel() {
 	uint8_t bgPixel = 0, bgColorSet = 0;
+	uint8_t bgHitPixel = 0;
+	const uint8_t bgCol = (currentPixel % 8) + x;
+	uint8_t hitBgCol = bgCol >= 8 ? bgCol - 8 : bgCol;
+	if (hitBgCol >= 8) hitBgCol -= 8;
+	if (bgCol >= 8) {
+		bgHitPixel = ((nextTile >> (7 - hitBgCol)) & 1) |
+			(((nextTile >> (14 - hitBgCol)) & 2));
+	}
+	else {
+		bgHitPixel = ((currentTile >> (7 - hitBgCol)) & 1) |
+			(((currentTile >> (14 - hitBgCol)) & 2));
+	}
 	if (bgEnabled && !(!bgShowLeft && currentPixel < 8)) {
 		uint8_t tileX = v & 0b11111;
 		uint8_t tileY = (v >> 5) & 0b11111;
@@ -213,6 +225,27 @@ void PPU::DrawPixel() {
 	}
 
 	uint8_t sprPixel = 0, sprColorSet = 0, sprPriority = 0, sprIndex = 0xff;
+	uint8_t sprHitPixel = 0;
+	if (spr0Evaluated && !scanlineSprites.empty()) {
+		const OAMEntry& spr0 = scanlineSprites[0];
+		if (currentPixel >= spr0.x && currentPixel < spr0.x + 8) {
+			const uint8_t sprCol = currentPixel - spr0.x;
+			uint8_t sprRow = currentScanline - spr0.y - 1;
+			if (!sprSize && currentScanline <= spr0.y + 8) {
+				sprHitPixel = GetPixel(sprPattern, spr0.tile, sprCol, sprRow,
+					spr0.flipX, spr0.flipY);
+			}
+			else if (sprSize && currentScanline <= spr0.y + 16) {
+				uint8_t tileIndex = spr0.bigIndex << 1;
+				if (sprRow >= 8) {
+					sprRow -= 8;
+					tileIndex++;
+				}
+				sprHitPixel = GetPixel(spr0.bank, tileIndex, sprCol, sprRow,
+					spr0.flipX, spr0.flipY);
+			}
+		}
+	}
 	if (sprEnabled && (sprShowLeft || currentPixel >= 8)) {
 		for (uint32_t i = 0; i < scanlineSprites.size(); i++) {
 			const OAMEntry& spr = scanlineSprites[i];
@@ -251,7 +284,7 @@ void PPU::DrawPixel() {
 
 	screenTexture.SetPixel(currentPixel, currentScanline - 8, pixel);
 
-	if (spr0Evaluated && sprIndex == 0x00 && currentScanline < 239 && sprPixel && bgPixel &&
+	if (spr0Evaluated && currentScanline < 239 && sprHitPixel && bgHitPixel &&
 		currentPixel != 255 && !(currentPixel < 8 && (!bgShowLeft || !sprShowLeft))) {
 		spr0Hit = true;
 	}

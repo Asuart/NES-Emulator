@@ -77,3 +77,11 @@ OAMEntry* Bus::GetOAMBuffer() {
 void Bus::TriggerNMI() {
 	cpu.NMIException();
 }
+
+void Bus::TriggerIRQ() {
+	cpu.RequestIRQ();
+}
+
+void Bus::ClearIRQ() {
+	cpu.ClearIRQ();
+}

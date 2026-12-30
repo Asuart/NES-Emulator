@@ -2,6 +2,9 @@
 #include "Globals.h"
 #include "Bus.h"
 
+#include <array>
+#include <mutex>
+
 class APU {
 public:
 	struct {
@@ -114,23 +117,126 @@ public:
 
 	void Reset();
 	void Step(uint32_t cpuCycles);
-
 	uint8_t Read(uint16_t address, bool fetch);
 	void Write(uint16_t address, uint8_t value);
 
+	void SetVolume(float volume);
+	void SetMuted(bool muted);
+	void SetChannelEnabled(uint8_t channel, bool enabled);
+	void PopSamples(float* output, size_t count);
+
 private:
+	enum Channel : uint8_t { Pulse1 = 0, Pulse2, Triangle, Noise, DMC };
+
+	struct PulseState {
+		uint16_t timer = 0;
+		uint16_t period = 0;
+		uint8_t dutyStep = 0;
+		uint8_t lengthCounter = 0;
+		uint8_t envelopeDivider = 0;
+		uint8_t envelopeVolume = 0;
+		bool envelopeStart = false;
+		uint8_t sweepDivider = 0;
+		bool sweepReload = false;
+	};
+
+	struct TriangleState {
+		uint16_t timer = 0;
+		uint16_t period = 0;
+		uint8_t sequenceStep = 0;
+		uint8_t lengthCounter = 0;
+		uint8_t linearCounter = 0;
+		uint8_t linearReload = 0;
+		bool linearReloadFlag = false;
+	};
+
+	struct NoiseState {
+		uint16_t timer = 0;
+		uint16_t period = 0;
+		uint16_t shiftRegister = 1;
+		uint8_t lengthCounter = 0;
+		uint8_t envelopeDivider = 0;
+		uint8_t envelopeVolume = 0;
+		bool envelopeStart = false;
+	};
+
+	struct DMCState {
+		uint16_t timer = 0;
+		uint16_t period = 0;
+		uint16_t currentAddress = 0xC000;
+		uint16_t remaining = 0;
+		uint8_t sampleBuffer = 0;
+		uint8_t bitsRemaining = 8;
+		uint8_t shiftRegister = 0;
+		bool sampleBufferFilled = false;
+	};
+
+	static constexpr std::array<uint8_t, 32> lengthTable = {
+		10, 254, 20, 2, 40, 4, 80, 6, 160, 8, 60, 10, 14, 12, 26, 14,
+		12, 16, 24, 18, 48, 20, 96, 22, 192, 24, 72, 26, 16, 28, 32, 30
+	};
+	static constexpr std::array<uint16_t, 16> noisePeriodTable = {
+		4, 8, 16, 32, 64, 96, 128, 160, 202, 254, 380, 508, 762, 1016, 2034, 4068
+	};
+	static constexpr std::array<uint16_t, 16> dmcPeriodTable = {
+		428, 380, 340, 320, 286, 254, 226, 214, 190, 160, 142, 128, 106, 84, 72, 54
+	};
+	static constexpr std::array<uint8_t, 32> triangleSequence = {
+		15, 14, 13, 12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0,
+		0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15
+	};
+	static constexpr std::array<std::array<uint8_t, 8>, 4> dutySequences = {{
+		{{0,1,0,0,0,0,0,0}},
+		{{0,1,1,0,0,0,0,0}},
+		{{0,1,1,1,1,0,0,0}},
+		{{1,1,1,1,1,1,1,0}}
+	}};
+
 	const double cpuClockRatio = 0.5;
+	const double sampleRate = 48000.0;
+	const double cpuRate = 1789773.0;
+	const size_t audioBufferSize = 8192;
 
 	Bus& bus;
-	uint64_t clock;
-	double clockAligner;
-	uint32_t clockAccumulator;
+	uint64_t clock = 0;
+	double clockAligner = 0;
+	uint32_t frameClock = 0;
+	double audioAccumulator = 0;
+	bool frameInterrupt = false;
+	bool dmcInterrupt = false;
+	bool dmcActive = false;
+	float volume = 1.0f;
+	bool muted = false;
+	std::array<bool, 5> channelsEnabled = {true, true, true, true, true};
 
-	bool frameInterrupt;
-	bool dmcInterrupt;
-	bool dmcActive;
+	PulseState pulse1State, pulse2State;
+	TriangleState triangleState;
+	NoiseState noiseState;
+	DMCState dmcState;
+	std::array<float, 8192> audioBuffer{};
+	size_t audioRead = 0;
+	size_t audioWrite = 0;
+	size_t audioQueued = 0;
+	std::mutex audioMutex;
 
 	void ClockQuarterFrame();
 	void ClockHalfFrame();
-	void RequestIRQ();
+	void ClockAPU();
+	void ClockFrameCounter();
+	void ClockPulse(PulseState& state, uint8_t byte0);
+	void ClockEnvelope(uint8_t& divider, uint8_t& volume, bool& start, uint8_t control);
+	void ClockSweep(PulseState& state, uint8_t sweep, bool pulse1Channel);
+	void ClockTriangle();
+	void ClockNoise();
+	void ClockDMC();
+	void FetchDMCSample();
+	void RequestFrameIRQ();
+	void RequestDMCIRQ();
+	void UpdateIRQLine();
+	void GenerateSample();
+	void PushSample(float sample);
+	uint8_t PulseOutput(const PulseState& state, uint8_t byte0) const;
+	uint8_t TriangleOutput() const;
+	uint8_t NoiseOutput() const;
+	uint8_t DMCOutput() const;
 };

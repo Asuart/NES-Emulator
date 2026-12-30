@@ -26,6 +26,8 @@ public:
 	OAMEntry* GetOAMBuffer();
 
 	void TriggerNMI();
+	void TriggerIRQ();
+	void ClearIRQ();
 
 private:
 	NesEmulator& emulator;
