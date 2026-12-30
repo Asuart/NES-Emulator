@@ -38,6 +38,7 @@ void APU::Step(uint32_t cpuCycles) {
 			clockAligner -= 1.0;
 			clock++;
 			ClockAPU();
+			apuGetCycle = !apuGetCycle;
 		}
 		audioAccumulator += sampleRate / cpuRate;
 		while (audioAccumulator >= 1.0) {
@@ -194,7 +195,7 @@ void APU::Write(uint16_t address, uint8_t value) {
 				dmcState.remaining = (dmc.sampleLength << 4) | 1;
 				dmcState.bitsRemaining = 0;
 				dmcState.sampleBufferFilled = false;
-				FetchDMCSample();
+				bus.RequestDMCDMA(dmcState.currentAddress, apuGetCycle ? 4 : 3);
 			}
 		}
 		else {
@@ -239,6 +240,24 @@ void APU::PopSamples(float* output, size_t count) {
 		output[i] = audioBuffer[audioRead];
 		audioRead = (audioRead + 1) % audioBufferSize;
 		audioQueued--;
+	}
+}
+
+void APU::SetDMCSample(uint8_t value) {
+	dmcState.sampleBuffer = value;
+	dmcState.sampleBufferFilled = true;
+	dmcState.currentAddress = dmcState.currentAddress == 0xffff
+		? 0x8000 : dmcState.currentAddress + 1;
+	dmcState.remaining--;
+	if (dmcState.remaining == 0) {
+		if (dmc.loop) {
+			dmcState.currentAddress = 0xC000 | (dmc.sampleAddress << 6);
+			dmcState.remaining = (dmc.sampleLength << 4) | 1;
+		}
+		else {
+			dmcActive = false;
+			if (dmc.irqEnable) RequestDMCIRQ();
+		}
 	}
 }
 
@@ -406,21 +425,7 @@ void APU::ClockDMC() {
 
 void APU::FetchDMCSample() {
 	if (!dmcActive || dmcState.remaining == 0) return;
-	dmcState.sampleBuffer = bus.Read(dmcState.currentAddress, true);
-	dmcState.sampleBufferFilled = true;
-	dmcState.currentAddress = dmcState.currentAddress == 0xffff
-		? 0x8000 : dmcState.currentAddress + 1;
-	dmcState.remaining--;
-	if (dmcState.remaining == 0) {
-		if (dmc.loop) {
-			dmcState.currentAddress = 0xC000 | (dmc.sampleAddress << 6);
-			dmcState.remaining = (dmc.sampleLength << 4) | 1;
-		}
-		else {
-			dmcActive = false;
-			if (dmc.irqEnable) RequestDMCIRQ();
-		}
-	}
+	bus.RequestDMCDMA(dmcState.currentAddress);
 }
 
 void APU::RequestFrameIRQ() {

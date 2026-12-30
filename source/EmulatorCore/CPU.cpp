@@ -11,6 +11,8 @@ void CPU::Reset() {
 	jammed = false;
 	nmiPending = false;
 	irqPending = false;
+	oamDMAPending = false;
+	dmcDMAPending = false;
 }
 
 uint16_t CPU::GetResetAddress() {
@@ -30,6 +32,7 @@ uint16_t CPU::GetBreakAddress() {
 }
 
 uint32_t CPU::Step() {
+	dmaCycles = 0;
 	if (jammed) {
 		clock += 2;
 		return 2;
@@ -45,6 +48,15 @@ uint32_t CPU::Step() {
 		IRQException();
 		clock += 7;
 		return 7;
+	}
+
+	if (oamDMAPending) {
+		RunOAMDMA(false);
+		return stepClock;
+	}
+	if (dmcDMAPending) {
+		RunDMCDMA();
+		return stepClock;
 	}
 
 	disasmPC = pc;
@@ -65,6 +77,12 @@ uint32_t CPU::Step() {
 		WriteBack();
 	}
 	clock += stepClock;
+	if (oamDMAPending && !nmiPending && !irqPending) {
+		RunOAMDMA(opcodeTable[opcode].write);
+	}
+	else if (dmcDMAPending && !nmiPending && !irqPending) {
+		RunDMCDMA();
+	}
 	return stepClock;
 }
 
@@ -338,6 +356,38 @@ void CPU::WriteBack() {
 	bus.Write(address, value);
 }
 
+void CPU::RunOAMDMA(bool writeCycle) {
+	oamDMAPending = false;
+	const uint16_t baseAddress = static_cast<uint16_t>(oamDMAPage) << 8;
+	const uint32_t dmaCycles = writeCycle ? 514 : 513;
+	for (uint32_t cycle = 0; cycle < dmaCycles; cycle++) {
+		if (cycle >= 2 && cycle < 258) {
+			const uint16_t index = cycle - 2;
+			const uint8_t value = bus.Read(baseAddress + index, true);
+			bus.WriteOAM(static_cast<uint8_t>(index), value);
+		}
+		bus.StepDMACycle();
+	}
+	this->dmaCycles += dmaCycles;
+	clock += dmaCycles;
+	stepClock += dmaCycles;
+}
+
+void CPU::RunDMCDMA() {
+	dmcDMAPending = false;
+	const uint32_t dmaCycles = dmcDMADelay + 4;
+	for (uint32_t cycle = 0; cycle < dmaCycles; cycle++) {
+		if (cycle == dmcDMADelay + 3) {
+			const uint8_t value = bus.Read(dmcDMAAddress, true);
+			bus.SetDMCSample(value);
+		}
+		bus.StepDMACycle();
+	}
+	this->dmaCycles += dmaCycles;
+	clock += dmaCycles;
+	stepClock += dmaCycles;
+}
+
 void CPU::Push8(uint8_t val) {
 	bus.Write(0x100 + (uint16_t)sp, val);
 	sp--;
@@ -474,6 +524,17 @@ void CPU::RequestIRQ() {
 
 void CPU::ClearIRQ() {
 	irqPending = false;
+}
+
+void CPU::RequestOAMDMA(uint8_t page) {
+	oamDMAPending = true;
+	oamDMAPage = page;
+}
+
+void CPU::RequestDMCDMA(uint16_t address, uint8_t delay) {
+	dmcDMAPending = true;
+	dmcDMAAddress = address;
+	dmcDMADelay = delay;
 }
 
 void CPU::ADC() {

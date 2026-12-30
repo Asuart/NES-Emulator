@@ -124,6 +124,7 @@ public:
 	void SetMuted(bool muted);
 	void SetChannelEnabled(uint8_t channel, bool enabled);
 	void PopSamples(float* output, size_t count);
+	void SetDMCSample(uint8_t value);
 
 private:
 	enum Channel : uint8_t { Pulse1 = 0, Pulse2, Triangle, Noise, DMC };
@@ -205,6 +206,7 @@ private:
 	bool frameInterrupt = false;
 	bool dmcInterrupt = false;
 	bool dmcActive = false;
+	bool apuGetCycle = true;
 	float volume = 1.0f;
 	bool muted = false;
 	std::array<bool, 5> channelsEnabled = {true, true, true, true, true};

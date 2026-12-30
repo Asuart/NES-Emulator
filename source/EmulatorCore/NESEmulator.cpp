@@ -20,8 +20,9 @@ void NesEmulator::Run(int32_t cycles) {
 	m_cycleAligner += cycles;
 	while (m_cycleAligner > 0) {
 		uint32_t cpuClocks = cpu.Step();
-		ppu.Step(cpuClocks);
-		apu.Step(cpuClocks);
+		const uint32_t nonDMACycles = cpuClocks - cpu.dmaCycles;
+		ppu.Step(nonDMACycles);
+		apu.Step(nonDMACycles);
 		m_cycleAligner -= cpuClocks;
 	}
 }

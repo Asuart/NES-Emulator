@@ -28,6 +28,10 @@ public:
 	void TriggerNMI();
 	void TriggerIRQ();
 	void ClearIRQ();
+	void RequestOAMDMA(uint8_t page);
+	void RequestDMCDMA(uint16_t address, uint8_t delay = 4);
+	void SetDMCSample(uint8_t value);
+	void StepDMACycle();
 
 private:
 	NesEmulator& emulator;

@@ -85,3 +85,20 @@ void Bus::TriggerIRQ() {
 void Bus::ClearIRQ() {
 	cpu.ClearIRQ();
 }
+
+void Bus::RequestOAMDMA(uint8_t page) {
+	cpu.RequestOAMDMA(page);
+}
+
+void Bus::RequestDMCDMA(uint16_t address, uint8_t delay) {
+	cpu.RequestDMCDMA(address, delay);
+}
+
+void Bus::SetDMCSample(uint8_t value) {
+	apu.SetDMCSample(value);
+}
+
+void Bus::StepDMACycle() {
+	ppu.Step(1);
+	apu.Step(1);
+}

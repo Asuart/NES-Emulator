@@ -9,6 +9,7 @@ class CPU {
 public:
 	uint64_t clock;
 	uint32_t stepClock;
+	uint32_t dmaCycles = 0;
 
 	CPU(Bus& bus);
 
@@ -19,6 +20,8 @@ public:
 	void RequestNMI();
 	void RequestIRQ();
 	void ClearIRQ();
+	void RequestOAMDMA(uint8_t page);
+	void RequestDMCDMA(uint16_t address, uint8_t delay = 4);
 
 private:
 	struct Opcode {
@@ -58,12 +61,19 @@ private:
 	bool jammed = false;
 	bool nmiPending = false;
 	bool irqPending = false;
+	bool oamDMAPending = false;
+	bool dmcDMAPending = false;
+	uint8_t oamDMAPage = 0;
+	uint16_t dmcDMAAddress = 0;
+	uint8_t dmcDMADelay = 4;
 
 	bool disasm = false;
 
 	void Decode();
 	void Execute();
 	void WriteBack();
+	void RunOAMDMA(bool writeCycle);
+	void RunDMCDMA();
 	void Branch(bool condition);
 
 	uint16_t GetResetAddress();

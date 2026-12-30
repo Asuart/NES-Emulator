@@ -23,10 +23,7 @@ uint8_t IO::ReadRegister(uint8_t address, bool fetch) {
 
 void IO::WriteRegister(uint8_t address, uint8_t value) {
 	if (address == 0x14) {
-		uint16_t romAddress = ((uint16_t)value << 8) & 0xff00;
-		for (int32_t oamAddress = 0; oamAddress < 0x100; oamAddress++, romAddress++) {
-			bus.WriteOAM(oamAddress, bus.Read(romAddress, true));
-		}
+		bus.RequestOAMDMA(value);
 	}
 	else if (address == 0x16) {
 		readKeyNum = 0;
